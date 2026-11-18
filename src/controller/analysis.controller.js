@@ -4,6 +4,8 @@ import { pool } from '../db.js';
 import { HttpError, parse, uuid } from '../http.js';
 import { AnalysisModel } from '../model/analysis.model.js';
 import { CowModel } from '../model/cow.model.js';
+import { savePhotos } from '../service/photo.service.js';
+import { requestPrediction } from '../service/inference.service.js';
 import { analysisParam, cowParam, idParam, notFound, object } from './common.js';
 
 const analyses = new AnalysisModel(pool), cows = new CowModel(pool);
@@ -15,4 +17,26 @@ export async function create(req, res) {
     body.client_request_id || randomUUID(), body.capture_source);
   if (!analysis) throw new HttpError(409, 'client_request_id ya usado en otro análisis');
   res.status(201).json(analysis);
+}
+export async function uploadPhotos(req, res) {
+  const ranchId = idParam(req), id = analysisParam(req);
+  const analysis = notFound(await analyses.get(ranchId, id));
+  if (analysis.status !== 'created') throw new HttpError(409, 'Este análisis ya recibió fotos');
+  const keys = await savePhotos(id, req.files);
+  const updated = await analyses.markUploaded(ranchId, id, keys);
+  if (!updated) throw new HttpError(409, 'El análisis cambió de estado');
+  res.json({ analysis_id: id, status: updated.status, photo_keys: keys });
+}
+export async function predict(req, res) {
+  const ranchId = idParam(req), id = analysisParam(req);
+  const analysis = notFound(await analyses.markProcessing(ranchId, id));
+  try {
+    const result = await requestPrediction(id, analysis.image_s3_keys);
+    const updated = await analyses.complete(ranchId, id, result);
+    res.json({ analysis: updated, prediction: result });
+  } catch (error) {
+    console.error('Fallo del servicio BCS:', error);
+    await analyses.fail(ranchId, id);
+    throw new HttpError(502, 'No se pudo completar la predicción');
+  }
 }

@@ -33,4 +33,8 @@ export class AnalysisModel {
     return one(this.db, `UPDATE analyses SET status='failed',error_code='INFERENCE_ERROR',completed_at=now()
       WHERE ranch_id=$1 AND id=$2 AND status='processing' RETURNING id`, [ranchId, id]);
   }
+  completedForUpdate(ranchId, cowId, analysisId) {
+    return one(this.db, `SELECT id,predicted_bcs FROM analyses WHERE ranch_id=$1 AND cow_id=$2 AND id=$3
+      AND status='completed' FOR UPDATE`, [ranchId, cowId, analysisId]);
+  }
 }

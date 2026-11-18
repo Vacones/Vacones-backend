@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { pool } from '../db.js';
-import { HttpError, parse, uuid } from '../http.js';
+import { HttpError, optionalText, parse, uuid } from '../http.js';
 import { AnalysisModel } from '../model/analysis.model.js';
 import { CowModel } from '../model/cow.model.js';
+import { confirmAssessment } from '../service/assessment.service.js';
 import { savePhotos } from '../service/photo.service.js';
 import { requestPrediction } from '../service/inference.service.js';
 import { analysisParam, cowParam, idParam, notFound, object } from './common.js';
@@ -39,4 +40,10 @@ export async function predict(req, res) {
     await analyses.fail(ranchId, id);
     throw new HttpError(502, 'No se pudo completar la predicción');
   }
+}
+export async function confirm(req, res) {
+  const body = parse(object({ notes: optionalText(2000) }), req.body);
+  const ranchId = idParam(req), analysisId = analysisParam(req);
+  const analysis = notFound(await analyses.get(ranchId, analysisId));
+  res.status(201).json(await confirmAssessment(ranchId, analysis.cow_id, analysisId, req.userId, body.notes));
 }

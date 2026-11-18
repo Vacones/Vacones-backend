@@ -9,3 +9,4 @@ router.post('/ranches/:ranchId/cows/:cowId/analyses', edit, analysis.create);
 router.get('/ranches/:ranchId/analyses/:analysisId', requireRanch(), analysis.get);
 router.post('/ranches/:ranchId/analyses/:analysisId/photos', edit, photos.array('photos', 3), analysis.uploadPhotos);
 router.post('/ranches/:ranchId/analyses/:analysisId/predict', edit, analysis.predict);
+router.post('/ranches/:ranchId/analyses/:analysisId/confirm', edit, analysis.confirm);

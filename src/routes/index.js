@@ -8,8 +8,9 @@ import { router as corral } from './corral.routes.js';
 import { router as cow } from './cow.routes.js';
 import { router as lactation } from './lactation.routes.js';
 import { router as analysis } from './analysis.routes.js';
+import { router as history } from './history.routes.js';
 
 export const router = Router();
 router.use(auth);
 router.use(requireAuth);
-for (const moduleRouter of [profile, ranch, membership, corral, cow, lactation, analysis]) router.use(moduleRouter);
+for (const moduleRouter of [profile, ranch, membership, corral, cow, lactation, analysis, history]) router.use(moduleRouter);

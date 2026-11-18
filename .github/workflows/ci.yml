@@ -26,3 +26,57 @@ jobs:
             echo 'Hay archivos sensibles rastreados en Git.' >&2
             exit 1
           fi
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: vacones
+          POSTGRES_PASSWORD: vacones_ci
+          POSTGRES_DB: vacones_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vacones -d vacones_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Crear esquema en la base temporal
+        env:
+          DATABASE_URL: postgresql://vacones:vacones_ci@127.0.0.1:5432/vacones_ci
+        run: |
+          node --input-type=module <<'JS'
+          import pg from 'pg';
+          import { readFile } from 'node:fs/promises';
+          const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+          await db.connect();
+          for (const file of ['schema.sql', 'migrations/001_three_photos.sql']) {
+            await db.query(await readFile(file, 'utf8'));
+          }
+          await db.end();
+          JS
+      - name: Probar API, permisos y aislamiento entre ranchos
+        env:
+          DATABASE_URL: postgresql://vacones:vacones_ci@127.0.0.1:5432/vacones_ci
+          PHOTO_DIR: ${{ runner.temp }}/vacones_photos
+          HOST: 127.0.0.1
+          PORT: 3000
+        run: |
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          node src/server.js &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if curl -fsS http://127.0.0.1:3000/health >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run smoke

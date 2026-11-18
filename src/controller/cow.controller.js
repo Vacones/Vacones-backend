@@ -1,0 +1,24 @@
+import { z } from 'zod';
+import { pool } from '../db.js';
+import { HttpError, optionalText, parse, text, uuid } from '../http.js';
+import { CowModel } from '../model/cow.model.js';
+import { cowParam, idParam, notFound, nullableText, object } from './common.js';
+
+const cows = new CowModel(pool);
+const fields = { name: nullableText(120), ear_tag: text(100), breed: nullableText(120),
+  corral_id: uuid.nullable().optional(), notes: optionalText(2000) };
+
+export async function list(req, res) {
+  const query = parse(object({ status: z.enum(['active', 'archived']).optional() }), req.query);
+  res.json(await cows.list(idParam(req), query.status));
+}
+export async function get(req, res) { res.json(notFound(await cows.get(idParam(req), cowParam(req)))); }
+export async function create(req, res) {
+  const body = parse(object(fields), req.body);
+  res.status(201).json(await cows.create(idParam(req), body));
+}
+export async function update(req, res) {
+  const body = parse(object({ ...fields, ear_tag: text(100).optional(), status: z.enum(['active', 'archived']).optional() }), req.body);
+  if (!Object.keys(body).length) throw new HttpError(400, 'No hay cambios');
+  res.json(notFound(await cows.update(idParam(req), cowParam(req), body)));
+}

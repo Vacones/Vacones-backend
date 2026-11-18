@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [main, develop]
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Revisar archivos sensibles rastreados
+        run: |
+          if git ls-files -z | xargs -0 -r -n1 sh -c 'case "$0" in .env|.env.*) [ "$0" = .env.example ];; */.env|*/.env.*|*/node_modules/*|node_modules/*|*/uploads/*|uploads/*|*/fotos_locales/*|fotos_locales/*|*.pem|*.key|*.p12|*.jpg|*.jpeg|*.png|*.heic|*.safetensors|*.joblib|*.pt|*.pth) exit 1;; *) exit 0;; esac'; then
+            echo 'Sin archivos sensibles rastreados.'
+          else
+            echo 'Hay archivos sensibles rastreados en Git.' >&2
+            exit 1
+          fi

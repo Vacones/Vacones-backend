@@ -4,6 +4,12 @@ Base funcional para desarrollar en macOS con **Node.js + Express 5 + PostgreSQL 
 
 Para probar cada ruta en Postman, sigue [la guía de los 28 endpoints](guia_pruebas_endpoints_postman.md).
 
+## Backend Railway con inferencia en AWS Lambda
+
+En Railway, `BCS_SERVICE_URL` debe ser la URL HTTPS de la función Lambda (sin `/v1/predict`) y `BCS_SERVICE_TOKEN` debe contener el mismo secreto configurado en Lambda. El backend agrega `X-BCS-Service-Token` al llamar a `POST /v1/predict`; la app móvil sigue llamando únicamente al backend Railway. La función descarga los pesos del bucket privado y lee las fotos por sus claves `analyses/{analysis_id}/...`. No pongas el token en Git, Postman ni la aplicación móvil.
+
+El tiempo de espera de la llamada BCS es de 300 segundos, para tolerar un arranque frío del modelo. Configura Lambda con un tiempo máximo menor (por ejemplo, 240 segundos) y comprueba una predicción completa antes de cambiar `BCS_SERVICE_URL` en Railway.
+
 ## Qué incluye
 
 - Registro e inicio de sesión con contraseña protegida por Argon2id y token Bearer de 8 horas.

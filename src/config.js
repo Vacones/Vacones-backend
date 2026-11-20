@@ -23,6 +23,7 @@ export const config = {
   jwtIssuer: process.env.JWT_ISSUER || 'vacones-local',
   jwtAudience: process.env.JWT_AUDIENCE || 'vacones-app',
   bcsUrl: (process.env.BCS_SERVICE_URL || 'http://127.0.0.1:8000').replace(/\/$/, ''),
+  bcsServiceToken: process.env.BCS_SERVICE_TOKEN || '',
   photoSource,
   photoDir: photoSource === 'local' ? required('PHOTO_DIR') : null,
   photoBucket: process.env.BCS_BUCKET || '',

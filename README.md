@@ -70,6 +70,21 @@ Comprueba la nueva columna:
 psql -d vacones_dev -c "SELECT column_name,data_type FROM information_schema.columns WHERE table_name='analyses' AND column_name='image_s3_keys';"
 ```
 
+### Datos de la vaca
+
+Después de la migración 001, aplica una sola vez la migración 002 en la base correspondiente, antes de iniciar esta versión del backend:
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -d vacones_dev -f migrations/002_cow_measurements.sql
+```
+
+En el formulario de alta (`POST /api/ranches/:ranchId/cows`), el peso es opcional. El formulario puede enviar, por ejemplo, `{"ear_tag":"1204","weight_kg":480.5}`. Las vacas existentes conservan sus datos y los campos nuevos empiezan vacíos.
+
+- `weight_kg` acepta un número positivo en kilogramos. Para reemplazar el peso actual, envía `{"weight_kg":495}` mediante `PATCH /api/ranches/:ranchId/cows/:cowId`. Se guarda un solo peso por vaca. Omitir el campo conserva el valor y enviar `null` lo borra.
+- `weight_measured_on` es la fecha opcional del pesaje. Al enviar un peso nuevo, incluye la fecha si la conoces. Si la omites, la fecha del nuevo pesaje queda vacía. Se puede corregir la fecha por separado si ya hay peso.
+- `birth_date` es la fecha de nacimiento opcional. Las fechas de entrada usan `AAAA-MM-DD` y admiten como máximo el día actual del rancho.
+- La lista y la ficha devuelven `age_months` (meses cumplidos) y `days_in_milk` (días desde el parto de la lactancia abierta, contando el parto como día cero). Ambos son de lectura. Cuando falta el dato de origen o se desconoce la zona horaria, el indicador correspondiente queda en `null`.
+
 ## 4. Encender el backend
 
 Comprueba que PostgreSQL siga encendido:

@@ -18,6 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run test:storage
       - name: Revisar archivos sensibles rastreados
         run: |
           if git ls-files -z | xargs -0 -r -n1 sh -c 'case "$0" in .env|.env.*) [ "$0" = .env.example ];; */.env|*/.env.*|*/node_modules/*|node_modules/*|*/uploads/*|uploads/*|*/fotos_locales/*|fotos_locales/*|*.pem|*.key|*.p12|*.jpg|*.jpeg|*.png|*.heic|*.safetensors|*.joblib|*.pt|*.pth) exit 1;; *) exit 0;; esac'; then

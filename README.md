@@ -168,6 +168,7 @@ Todos usan el prefijo `/api`. Salvo registro e inicio de sesión, requieren `Aut
 - `PATCH /ranches/:ranchId/corrals/:corralId` — renombrar corral.
 - `GET|POST /ranches/:ranchId/cows` — vacas; `POST` requiere `ear_tag`.
 - `GET|PATCH /ranches/:ranchId/cows/:cowId` — detalle y actualización de vaca.
+- `GET /ranches/:ranchId/cows/:cowId/photo` — JPEG de la primera foto del análisis más reciente de esa vaca; requiere token y pertenecer al rancho. Responde `404` si aún no hay foto. El bucket permanece privado.
 - `GET|POST /ranches/:ranchId/cows/:cowId/lactations` — lactancias.
 - `PATCH /ranches/:ranchId/cows/:cowId/lactations/:lactationId/end` — cerrar lactancia.
 - `GET|POST /ranches/:ranchId/cows/:cowId/analyses` — historial y creación de análisis; `POST` recibe `capture_source: "camera"` o `"gallery"`.

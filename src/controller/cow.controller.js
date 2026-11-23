@@ -1,10 +1,14 @@
 import { z } from 'zod';
+import { pipeline } from 'node:stream/promises';
 import { pool } from '../db.js';
 import { HttpError, optionalText, parse, text, uuid } from '../http.js';
 import { CowModel } from '../model/cow.model.js';
+import { AnalysisModel } from '../model/analysis.model.js';
+import { openPhoto } from '../service/photo.service.js';
 import { cowParam, date, idParam, notFound, nullableText, object } from './common.js';
 
 const cows = new CowModel(pool);
+const analyses = new AnalysisModel(pool);
 const fields = { name: nullableText(120), ear_tag: text(100), breed: nullableText(120),
   corral_id: uuid.nullable().optional(), notes: optionalText(2000),
   birth_date: date.nullable().optional(), weight_kg: z.number().positive().nullable().optional(),
@@ -23,6 +27,21 @@ export async function list(req, res) {
   res.json(await cows.list(idParam(req), query.status));
 }
 export async function get(req, res) { res.json(notFound(await cows.get(idParam(req), cowParam(req)))); }
+export async function photo(req, res) {
+  const ranchId = idParam(req), cowId = cowParam(req);
+  notFound(await cows.get(ranchId, cowId));
+  const analysis = notFound(await analyses.latestPhotoForCow(ranchId, cowId));
+  const image = await openPhoto(analysis.image_s3_key);
+  res.set({ 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=60',
+    'X-Content-Type-Options': 'nosniff' });
+  if (image.length != null) res.set('Content-Length', String(image.length));
+  try {
+    await pipeline(image.stream, res);
+  } catch (error) {
+    if (res.headersSent) res.destroy(error);
+    else throw error;
+  }
+}
 export async function create(req, res) {
   const body = parse(object(fields), req.body);
   const ranchId = idParam(req);

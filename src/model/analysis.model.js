@@ -15,6 +15,11 @@ export class AnalysisModel {
   listForCow(ranchId, cowId) {
     return rows(this.db, 'SELECT * FROM analyses WHERE ranch_id=$1 AND cow_id=$2 ORDER BY created_at DESC LIMIT 100', [ranchId, cowId]);
   }
+  latestPhotoForCow(ranchId, cowId) {
+    return one(this.db, `SELECT id, image_s3_key FROM analyses
+      WHERE ranch_id=$1 AND cow_id=$2 AND image_s3_key IS NOT NULL
+      ORDER BY created_at DESC, id DESC LIMIT 1`, [ranchId, cowId]);
+  }
   markUploaded(ranchId, id, keys) {
     return one(this.db, `UPDATE analyses SET image_s3_key=$3,image_s3_keys=$4::jsonb,status='uploaded'
       WHERE ranch_id=$1 AND id=$2 AND status='created' RETURNING *`, [ranchId, id, keys[0], JSON.stringify(keys)]);

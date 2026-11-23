@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 
@@ -40,6 +41,39 @@ const cow = await call('POST', `/api/ranches/${ranch.id}/cows`, {
   ear_tag: '1204', name: 'Vaca de prueba', corral_id: corral.id
 });
 console.log('Vaca creada:', cow.id, 'arete:', cow.ear_tag);
+const cowsUrl = `/api/ranches/${ranch.id}/cows`;
+const cowUrl = `${cowsUrl}/${cow.id}`;
+assert.equal(cow.weight_kg, null);
+assert.equal(cow.age_months, null);
+assert.equal(cow.days_in_milk, null);
+
+const today = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ranch.timezone, year: 'numeric', month: '2-digit', day: '2-digit'
+}).format(new Date());
+const recorded = await call('POST', cowsUrl, {
+  ear_tag: '1205', birth_date: today, weight_kg: 480.5, weight_measured_on: today
+});
+assert.equal(recorded.age_months, 0);
+assert.equal(recorded.birth_date, today);
+assert.equal(recorded.weight_kg, 480.5);
+assert.equal(recorded.weight_measured_on, today);
+const weighed = await call('PATCH', cowUrl, { weight_kg: 480, weight_measured_on: today });
+assert.equal(weighed.weight_measured_on, today);
+await call('PATCH', cowUrl, { name: 'Vaca renombrada' });
+assert.equal((await call('GET', cowUrl)).weight_kg, 480);
+assert.equal((await call('GET', cowUrl)).weight_measured_on, today);
+const reweighed = await call('PATCH', cowUrl, { weight_kg: 495 });
+assert.equal(reweighed.weight_kg, 495);
+assert.equal(reweighed.weight_measured_on, null);
+await assert.rejects(call('PATCH', cowUrl, { weight_kg: -1 }), /HTTP 400/);
+await assert.rejects(call('PATCH', cowUrl, { birth_date: '2999-01-01' }), /HTTP 400/);
+await assert.rejects(call('PATCH', cowUrl, { weight_kg: null, weight_measured_on: today }), /HTTP 400/);
+const lactation = await call('POST', `${cowUrl}/lactations`, { calving_date: today });
+const listed = (await call('GET', cowsUrl)).find(row => row.id === cow.id);
+assert.equal(listed.weight_kg, 495);
+assert.equal(listed.days_in_milk, 0);
+await call('PATCH', `${cowUrl}/lactations/${lactation.id}/end`, { ended_on: today });
+assert.equal((await call('GET', cowUrl)).days_in_milk, null);
 console.log('Vacas consultadas:', (await call('GET', `/api/ranches/${ranch.id}/cows`)).length);
 console.log('Dashboard:', await call('GET', `/api/ranches/${ranch.id}/dashboard`));
 if ((await call('GET', `/api/ranches/${ranch.id}/cows/${cow.id}/analyses`)).length !== 0) throw new Error('Historial inicial no vacío');

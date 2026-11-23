@@ -1,6 +1,7 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { config } from '../config.js';
 import { HttpError } from '../http.js';
 
@@ -39,4 +40,33 @@ export async function savePhotos(analysisId, files) {
   await mkdir(dir, { recursive: true });
   for (let i = 0; i < 3; i++) await writeFile(path.join(dir, `${i + 1}.jpg`), files[i].buffer, { flag: 'wx' });
   return keys;
+}
+
+export async function openPhoto(key) {
+  if (!/^analyses\/[0-9a-f-]{36}\/[1-3]\.jpg$/i.test(key)) {
+    throw new HttpError(404, 'Foto no encontrada');
+  }
+  if (s3) {
+    try {
+      const object = await s3.send(new GetObjectCommand({ Bucket: config.photoBucket, Key: key }));
+      if (!object.Body) throw new HttpError(404, 'Foto no encontrada');
+      return { stream: object.Body, length: object.ContentLength };
+    } catch (error) {
+      if (error.name === 'NoSuchKey' || error.name === 'NotFound') {
+        throw new HttpError(404, 'Foto no encontrada');
+      }
+      throw error;
+    }
+  }
+  const file = path.resolve(config.photoDir, key);
+  const base = path.resolve(config.photoDir);
+  if (!file.startsWith(base + path.sep)) throw new HttpError(404, 'Foto no encontrada');
+  try {
+    const details = await stat(file);
+    if (!details.isFile()) throw new HttpError(404, 'Foto no encontrada');
+    return { stream: createReadStream(file), length: details.size };
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new HttpError(404, 'Foto no encontrada');
+    throw error;
+  }
 }

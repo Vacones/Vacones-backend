@@ -85,6 +85,16 @@ En el formulario de alta (`POST /api/ranches/:ranchId/cows`), el peso es opciona
 - `birth_date` es la fecha de nacimiento opcional. Las fechas de entrada usan `AAAA-MM-DD` y admiten como máximo el día actual del rancho.
 - La lista y la ficha devuelven `age_months` (meses cumplidos) y `days_in_milk` (días desde el parto de la lactancia abierta, contando el parto como día cero). Ambos son de lectura. Cuando falta el dato de origen o se desconoce la zona horaria, el indicador correspondiente queda en `null`.
 
+### Código para unirse a un rancho
+
+La migración 003 agrega a `ranches` la columna `invite_code`, sin crear una novena tabla. Aplícala una sola vez después de la 002:
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -d vacones_dev -f migrations/003_ranch_invite_code.sql
+```
+
+El dueño o el encargado ve el código del rancho y lo comparte. Quien lo escribe en la app entra al rancho con rol `worker`. El código tiene 8 caracteres sin 0, O, 1 ni I para que no se confunda al dictarlo. Cada usuario puede intentar 10 códigos cada 15 minutos.
+
 ## 4. Encender el backend
 
 Comprueba que PostgreSQL siga encendido:
@@ -178,6 +188,9 @@ Todos usan el prefijo `/api`. Salvo registro e inicio de sesión, requieren `Aut
 - `GET /ranches`, `POST /ranches` — ranchos del usuario y creación de rancho.
 - `PATCH /ranches/:ranchId` — editar nombre/zona horaria; requiere rol `owner`.
 - `GET /ranches/:ranchId/members`, `POST /ranches/:ranchId/members` — miembros; agregar requiere rol `owner` y usuario ya registrado.
+- `GET /ranches/:ranchId/invite-code`: código para unirse al rancho. Lo crea si no existe y requiere rol `owner` o `manager`.
+- `POST /ranches/:ranchId/invite-code`: genera un código nuevo, anula el anterior y requiere rol `owner`.
+- `POST /ranches/join`: recibe `{ "invite_code": "ABCD2345" }` y une al usuario como `worker`. Responde `404` si el código no existe.
 - `GET /ranches/:ranchId/dashboard` — conteos y promedio BCS confirmado.
 - `GET|POST /ranches/:ranchId/corrals` — corrales.
 - `PATCH /ranches/:ranchId/corrals/:corralId` — renombrar corral.

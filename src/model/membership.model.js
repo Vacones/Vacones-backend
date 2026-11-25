@@ -12,6 +12,10 @@ export class MembershipModel {
     return rows(this.db, `SELECT u.id,u.full_name,u.email,m.role,m.status,m.joined_at FROM ranches_membership m
       JOIN users u ON u.id=m.user_id WHERE m.ranch_id=$1 ORDER BY m.joined_at`, [ranchId]);
   }
+  join(ranchId, userId, role) {
+    return one(this.db, `INSERT INTO ranches_membership(ranch_id,user_id,role) VALUES ($1,$2,$3)
+      ON CONFLICT (ranch_id,user_id) DO NOTHING RETURNING ranch_id,user_id,role,status`, [ranchId, userId, role]);
+  }
   addByEmail(ranchId, email, role) {
     return one(this.db, `INSERT INTO ranches_membership(ranch_id,user_id,role)
       SELECT $1,id,$3 FROM users WHERE lower(email)=lower($2)

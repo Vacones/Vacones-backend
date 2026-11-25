@@ -10,6 +10,8 @@ import { HealthModel } from './model/health.model.js';
 
 export const app = express();
 app.disable('x-powered-by');
+// Railway pone un proxy delante; sin esto todos los usuarios comparten el mismo límite de intentos.
+app.set('trust proxy', 1);
 app.use(helmet());
 app.use(cors({ origin: config.corsOrigin }));
 app.use(express.json({ limit: '100kb' }));

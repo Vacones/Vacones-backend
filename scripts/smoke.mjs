@@ -86,6 +86,29 @@ await expectStatus('GET', `/api/ranches/${ranch.id}/cows`, 404, `Bearer ${other.
 token = ownerToken;
 console.log('Autenticación y aislamiento entre ranchos: OK');
 
+const inviteUrl = `/api/ranches/${ranch.id}/invite-code`;
+const code = (await call('GET', inviteUrl)).invite_code;
+assert.match(code, /^[A-Z2-9]{8}$/);
+assert.equal((await call('GET', inviteUrl)).invite_code, code);
+token = other.token;
+await assert.rejects(call('POST', '/api/ranches/join', { invite_code: 'ABC' }), /HTTP 400/);
+// Lleva O e I, que nunca se generan, así que no puede existir.
+await assert.rejects(call('POST', '/api/ranches/join', { invite_code: 'NOEXISTE' }), /HTTP 404/);
+const joined = await call('POST', '/api/ranches/join', { invite_code: code.toLowerCase() });
+assert.equal(joined.id, ranch.id);
+assert.equal(joined.role, 'worker');
+assert.equal((await call('POST', '/api/ranches/join', { invite_code: code })).role, 'worker');
+assert.equal((await call('GET', '/api/ranches')).filter(row => row.id === ranch.id).length, 1);
+await call('GET', `/api/ranches/${ranch.id}/cows`);
+await assert.rejects(call('GET', inviteUrl), /HTTP 403/);
+token = ownerToken;
+const rotated = (await call('POST', inviteUrl)).invite_code;
+assert.notEqual(rotated, code);
+token = other.token;
+await assert.rejects(call('POST', '/api/ranches/join', { invite_code: code }), /HTTP 404/);
+token = ownerToken;
+console.log('Código para unirse a un rancho: OK');
+
 const paths = [process.env.PHOTO_1, process.env.PHOTO_2, process.env.PHOTO_3];
 if (paths.every(Boolean)) {
   const analysis = await call('POST', `/api/ranches/${ranch.id}/cows/${cow.id}/analyses`, { capture_source: 'gallery' });

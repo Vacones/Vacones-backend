@@ -97,7 +97,7 @@ El dueño o el encargado ve el código del rancho y lo comparte. Quien lo escrib
 
 ### Invitaciones dentro de la aplicación
 
-La migración 004 crea `ranch_invitations`. Aplícala **una sola vez**, después de la 003, en cada base de datos donde se despliegue esta versión:
+La migración 004 crea `ranch_invitations`. El backend la aplica automáticamente **antes de escuchar peticiones** y es seguro ejecutarla de nuevo. Si necesitas aplicarla manualmente después de la 003:
 
 ```bash
 psql -X -v ON_ERROR_STOP=1 -d vacones_dev -f migrations/004_ranch_invitations.sql
@@ -105,7 +105,7 @@ psql -X -v ON_ERROR_STOP=1 -d vacones_dev -f migrations/004_ranch_invitations.sq
 
 El propietario o encargado invita por el correo de una cuenta **ya registrada**. La invitación aparece en Ajustes de esa cuenta; aceptar crea la membresía y rechazarla deja la invitación cerrada. No se envía correo ni se usa un código de ocho caracteres en este flujo. Un encargado puede invitar `worker` o `viewer`; solo el propietario puede invitar `manager`.
 
-Antes de desplegar el backend actualizado en Railway, aplica la migración 004 a su PostgreSQL. La CI la aplica automáticamente solo en su base temporal.
+En Railway se aplicará durante el arranque de la nueva versión. La CI verifica ese mismo arranque desde una base temporal que aún no tiene la tabla.
 
 ## 4. Encender el backend
 

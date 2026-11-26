@@ -60,7 +60,7 @@ jobs:
           import { readFile } from 'node:fs/promises';
           const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
           await db.connect();
-          for (const file of ['schema.sql', 'migrations/001_three_photos.sql', 'migrations/002_cow_measurements.sql', 'migrations/003_ranch_invite_code.sql', 'migrations/004_ranch_invitations.sql']) {
+          for (const file of ['schema.sql', 'migrations/001_three_photos.sql', 'migrations/002_cow_measurements.sql', 'migrations/003_ranch_invite_code.sql']) {
             await db.query(await readFile(file, 'utf8'));
           }
           await db.end();

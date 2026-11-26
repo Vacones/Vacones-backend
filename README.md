@@ -95,6 +95,18 @@ psql -X -v ON_ERROR_STOP=1 -d vacones_dev -f migrations/003_ranch_invite_code.sq
 
 El dueño o el encargado ve el código del rancho y lo comparte. Quien lo escribe en la app entra al rancho con rol `worker`. El código tiene 8 caracteres sin 0, O, 1 ni I para que no se confunda al dictarlo. Cada usuario puede intentar 10 códigos cada 15 minutos.
 
+### Invitaciones dentro de la aplicación
+
+La migración 004 crea `ranch_invitations`. Aplícala **una sola vez**, después de la 003, en cada base de datos donde se despliegue esta versión:
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -d vacones_dev -f migrations/004_ranch_invitations.sql
+```
+
+El propietario o encargado invita por el correo de una cuenta **ya registrada**. La invitación aparece en Ajustes de esa cuenta; aceptar crea la membresía y rechazarla deja la invitación cerrada. No se envía correo ni se usa un código de ocho caracteres en este flujo. Un encargado puede invitar `worker` o `viewer`; solo el propietario puede invitar `manager`.
+
+Antes de desplegar el backend actualizado en Railway, aplica la migración 004 a su PostgreSQL. La CI la aplica automáticamente solo en su base temporal.
+
 ## 4. Encender el backend
 
 Comprueba que PostgreSQL siga encendido:
@@ -191,6 +203,11 @@ Todos usan el prefijo `/api`. Salvo registro e inicio de sesión, requieren `Aut
 - `GET /ranches/:ranchId/invite-code`: código para unirse al rancho. Lo crea si no existe y requiere rol `owner` o `manager`.
 - `POST /ranches/:ranchId/invite-code`: genera un código nuevo, anula el anterior y requiere rol `owner`.
 - `POST /ranches/join`: recibe `{ "invite_code": "ABCD2345" }` y une al usuario como `worker`. Responde `404` si el código no existe.
+- `POST /ranches/:ranchId/invitations`: recibe `{ "email": "usuario@ejemplo.com", "role": "worker" }`; crea invitación pendiente. Requiere `owner` o `manager`.
+- `GET /ranches/:ranchId/invitations`: invitaciones pendientes enviadas a ese rancho; requiere `owner` o `manager`.
+- `GET /me/invitations`: invitaciones pendientes del usuario autenticado.
+- `POST /me/invitations/:invitationId/accept`: acepta la invitación y activa la membresía.
+- `POST /me/invitations/:invitationId/decline`: rechaza la invitación.
 - `GET /ranches/:ranchId/dashboard` — conteos y promedio BCS confirmado.
 - `GET|POST /ranches/:ranchId/corrals` — corrales.
 - `PATCH /ranches/:ranchId/corrals/:corralId` — renombrar corral.

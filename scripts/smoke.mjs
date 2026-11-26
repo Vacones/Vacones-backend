@@ -109,6 +109,50 @@ await assert.rejects(call('POST', '/api/ranches/join', { invite_code: code }), /
 token = ownerToken;
 console.log('Código para unirse a un rancho: OK');
 
+const invitationRanch = await call('POST', '/api/ranches', { name: `Invitaciones ${suffix}` });
+const invitationsUrl = `/api/ranches/${invitationRanch.id}/invitations`;
+const invitationBody = { email: other.user.email, role: 'viewer' };
+const firstInvitation = await call('POST', invitationsUrl, invitationBody);
+assert.equal(firstInvitation.status, 'pending');
+await assert.rejects(call('POST', invitationsUrl, invitationBody), /HTTP 409/);
+assert.equal((await call('GET', invitationsUrl)).length, 1);
+await assert.rejects(call('POST', `/api/me/invitations/${firstInvitation.id}/accept`), /HTTP 404/);
+token = other.token;
+await assert.rejects(call('GET', `/api/ranches/${invitationRanch.id}/members`), /HTTP 404/);
+assert.equal((await call('GET', '/api/me/invitations')).length, 1);
+assert.equal((await call('POST', `/api/me/invitations/${firstInvitation.id}/decline`)).status, 'declined');
+assert.equal((await call('GET', '/api/me/invitations')).length, 0);
+await assert.rejects(call('POST', `/api/me/invitations/${firstInvitation.id}/accept`), /HTTP 404/);
+token = ownerToken;
+const secondInvitation = await call('POST', invitationsUrl, invitationBody);
+token = other.token;
+assert.equal((await call('POST', `/api/me/invitations/${secondInvitation.id}/accept`)).status, 'accepted');
+assert.equal((await call('GET', '/api/me/invitations')).length, 0);
+assert.equal((await call('GET', '/api/ranches')).find(row => row.id === invitationRanch.id).role, 'viewer');
+await assert.rejects(call('POST', `/api/me/invitations/${secondInvitation.id}/accept`), /HTTP 404/);
+token = ownerToken;
+await assert.rejects(call('POST', invitationsUrl, invitationBody), /HTTP 409/);
+token = undefined;
+const manager = await call('POST', '/api/auth/register', {
+  full_name: 'Encargado de prueba', email: `manager-${suffix}@example.test`, password
+});
+token = ownerToken;
+const managerInvitation = await call('POST', invitationsUrl, { email: manager.user.email, role: 'manager' });
+token = manager.token;
+await call('POST', `/api/me/invitations/${managerInvitation.id}/accept`);
+await assert.rejects(call('POST', invitationsUrl, { email: other.user.email, role: 'manager' }), /HTTP 403/);
+token = undefined;
+const worker = await call('POST', '/api/auth/register', {
+  full_name: 'Trabajador de prueba', email: `worker-${suffix}@example.test`, password
+});
+token = manager.token;
+const workerInvitation = await call('POST', invitationsUrl, { email: worker.user.email, role: 'worker' });
+token = worker.token;
+await call('POST', `/api/me/invitations/${workerInvitation.id}/accept`);
+assert.equal((await call('GET', '/api/ranches')).find(row => row.id === invitationRanch.id).role, 'worker');
+token = ownerToken;
+console.log('Invitaciones de rancho: crear, rechazar, aceptar y permisos de encargado: OK');
+
 const paths = [process.env.PHOTO_1, process.env.PHOTO_2, process.env.PHOTO_3];
 if (paths.every(Boolean)) {
   const analysis = await call('POST', `/api/ranches/${ranch.id}/cows/${cow.id}/analyses`, { capture_source: 'gallery' });
